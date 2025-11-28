@@ -1,168 +1,122 @@
-# Pizzaria — CLI em TypeScript + Node.js
 Feito por:
 - Sávio Gabriel Grego Pereira - RA: 2510472
 - Gabriel de Oliveira - RA: 2507887
 
-Projeto CLI (terminal) simples para gerenciar **clientes**, **produtos**, **pedidos**, **confirmação/pagamento** e **relatórios**. Os dados são persistidos em CSV em `dados/` e os relatórios/recibos em `recibos/`. 
+  
+## Sistema de Gestão para Pizzaria (Typescript + Node.js + Painel Web Admin)
 
----
+Este projeto implementa um sistema completo de gestão para uma pizzaria, focado em otimizar o fluxo de pedidos e o controle administrativo. Consiste em uma **API RESTful** robusta em **TypeScript** e um **Painel Administrativo Web** simples e funcional em HTML/CSS/JavaScript.
 
-## Recursos principais
+Os dados são persistidos em um banco de dados relacional, garantindo a integridade e o rastreamento dos pedidos, clientes e produtos.
 
-* Cadastrar / listar **clientes** (`dados/clientes.csv`).
-* Cadastrar / listar **produtos** (`dados/produtos.csv`).
-* Registrar **pedidos** (guarda em `dados/pedidos.csv`).
-* **Listar pedidos** pendentes.
-* **Confirmar / pagar pedido**: pergunta forma de pagamento (débito/crédito/PIX), imprime recibo no terminal, remove pedido de `dados/pedidos.csv` e adiciona entrada nos relatórios diário e mensal (em `recibos/`).
-* **Editar / excluir clientes**.
-* Criação automática das pastas/arquivos na primeira execução.
+## Recursos
 
----
+  * **Tecnologia Backend:** **TypeScript** com **Node.js** para tipagem forte e segurança no servidor.
+  * **Interface Admin:** Painel web (`admin.html`) para controle total, acessível via navegador.
+  * **Fluxo de Pedidos:** Gerenciamento do ciclo de vida do pedido através dos status:
+      * **aberto** -> **preparando** -> **finalizado**.
+  * **Ações Administrativas:**
+      * Aceitar pedidos (`aberto` para `preparando`).
+      * Finalizar pedidos (`preparando` para `finalizado`).
+  * **Gestão de Entidades:** Cadastro de produtos (`/admin/produtos`) e consulta de clientes (`/admin/clientes`).
+  * **Relatórios Financeiros:** Geração de relatórios de vendas diários e mensais para acompanhamento de faturamento.
+  * **Persistência de Dados:** Utilização de Banco de Dados Relacional para garantir a integridade dos dados, como o campo `nome` na tabela `clientes` sendo `NOT NULL`.
 
-## Estrutura de diretórios
+## Estrutura de Pastas
+
+A arquitetura do projeto separa claramente o código do servidor (`src`) dos arquivos estáticos do cliente (`public`).
 
 ```
-pizzaria/
-├─ dados/
-│  ├─ clientes.csv
-│  ├─ produtos.csv
-│  └─ pedidos.csv
-├─ recibos/
-│  ├─ vendas-diario-YYYY-MM-DD.csv
-│  └─ vendas-mensal-YYYY-MM.csv
-├─ dist/
-│  └─ index.js        # build JS gerado pelo tsc
-├─ node_modules/
-├─ src/
-│  └─ index.ts        # código-fonte
+SISTEMA-PIZZARIA-TYPESCRIPT/
+├─ dist/          
+│  └─ index.js    
+├─ node_modules/  
+├─ public/        
+│  ├─ css/        
+│  ├─ js/         
+│  ├─ admin.html  
+│  ├─ clientes.html
+│  └─ ...
+├─ src/          
+│  ├─ database.ts 
+│  ├─ index.ts    
+│  └─ server.ts   
+├─ .env           
 ├─ package.json
-└─ tsconfig.json
+├─ package-lock.json
+├─ README.md     
+└─ tsconfig.json  
+
 ```
-
----
-
-## Formato dos CSVs (exemplos)
-
-* `dados/clientes.csv` → `id,nome,telefone,email`
-  Ex.: `1,João,11999999999,joao@email.com`
-
-* `dados/produtos.csv` → `id,nome,categoria,preco`
-  Ex.: `1,pizza de frango,pizza,100.00`
-
-* `dados/pedidos.csv` → `id,cliente,produtos,total,data`
-  Ex.: `1,João,"Margherita;Coca",112.00,2025-09-25T08:25:52.625Z`
-
-* `recibos/vendas-diario-YYYY-MM-DD.csv` e `recibos/vendas-mensal-YYYY-MM.csv` → `id,cliente,produtos,total,pagamento,data`
-
 
 ## Pré-requisitos
 
-* Node.js 14+ (recomendado 16/18/20)
-* npm
+  * **Node.js 16+** (recomendado 18 ou 20)
+  * **npm** (gerenciador de pacotes)
+  * **Servidor de Banco de Dados** (necessário para persistência)
 
----
+## Instalação
 
-## Instalação e execução
-
-1. Na raiz do projeto (onde está `package.json`):
+Na **raiz** do projeto (onde está o `package.json`), execute:
 
 ```bash
-# instalar dependências de desenvolvimento (se ainda não tiver)
-npm install --save-dev typescript ts-node @types/node
+# 1. Instala as dependências do projeto
+npm install
+# ou
+npm i
+
+# 2. Instala dependências de desenvolvimento do TypeScript
+npm i -D typescript ts-node @types/node
 ```
 
-2. Scripts recomendados no `package.json`:
+#### Scripts no `package.json` 
 
 ```json
 {
   "scripts": {
+    "dev": "ts-node-dev --respawn src/index.ts",
+    "dev:web": "ts-node-dev --respawn src/server.ts",
     "build": "tsc",
-    "start": "node dist/index.js",
-    "dev": "ts-node src/index.ts"
+    "start": "node dist/index.js"
   }
 }
 ```
 
-3. Rodar em desenvolvimento (executa TypeScript direto):
+##  Como executar
 
-```bash
-npm run dev
-```
+Executa o servidor diretamente a partir dos arquivos TypeScript, ideal para testes:
 
-4. Ou compilar e rodar o JS gerado:
+## No terminal:
 
-```bash
-npm run build
-node dist/index.js
-# ou
-npm run build && npm start
-```
-
-> Execute os comandos **a partir da raiz do projeto** (onde está `tsconfig.json`) para `process.cwd()` e caminhos funcionarem corretamente.
-
----
-
-## `tsconfig.json` sugerido
-
-{
-  "compilerOptions": {
-    "rootDir": "./src",
-    "outDir": "./dist",
-    "target": "ES2020",
-    "module": "commonjs",
-    "moduleResolution": "node",
-    "strict": true,
-    "esModuleInterop": true,
-    "skipLibCheck": true,
-    "forceConsistentCasingInFileNames": true,
-    "types": ["node"]
-  }
-}
-```
+npm run dev:web
 
 
-##  Uso (menu do programa)
+Após iniciar o servidor, a API e o painel administrativo estarão acessíveis via navegador, em **`http://localhost:3000`**.
 
-Ao executar, o menu apresenta opções:
+## Uso do Painel Administrativo
 
-1. Cadastrar Cliente
-2. Listar Clientes
-3. Cadastrar Produto
-4. Listar Produtos
-5. Registrar Pedido
-6. Listar Pedidos
-7. Confirmar / Pagar Pedido (gera recibo; pergunta forma: `debito` / `credito` / `pix`)
-8. Editar Cliente
-9. Excluir Cliente
-10. Sair
+O Painel Admin (`admin.html`) permite o controle completo do sistema:
 
-Fluxos comuns:
+1.  **Login:** Acesso restrito via senha administrativa.
+2.  **Pedidos em Preparação:**
+      * Pedidos com status **`aberto`** exibem o botão **Aceitar**.
+      * Pedidos com status **`preparando`** exibem o botão **Finalizar**.
+      * *Regra de Negócio:* Somente pedidos em status `preparando` podem ser finalizados. Se tentar finalizar um pedido `aberto`, um erro será retornado.
+3.  **Pedidos Finalizados:** Exibe o histórico de vendas concluídas.
+4.  **Relatórios:** Permite selecionar uma data (`r_data`) ou mês (`r_mes`) para gerar relatórios de faturamento, exibindo os dados dos pedidos finalizados (`id`, `metodo`, `valor`, `criado_em`, `cliente`).
 
-* Registrar pedido: escolha `5`, informe `ID do cliente` (conforme `Listar Clientes`) e informe IDs dos produtos separados por vírgula.
-* Confirmar pedido: escolha `7`, informe o `ID do pedido` (conforme `Listar Pedidos`), depois informe forma de pagamento. O recibo é impresso no terminal e o pedido é movido para `recibos/` (diário e mensal).
+## Estrutura de Dados (Exemplo)
 
----
+O banco de dados armazena as entidades de forma relacional. A tabela `clientes` (exemplo), possui a seguinte estrutura:
 
-## Recibo & relatórios
+| table\_name | column\_name | data\_type | is\_nullable |
+| :---: | :---: | :---: | :---: |
+| clientes | id | integer | NO |
+| clientes | nome | text | NO |
+| clientes | telefone | text | YES |
+| clientes | email | text | YES |
+| clientes | endereco | text | YES |
 
-* Recibo: impresso no terminal (informações básicas: pedido, cliente, produtos, valor, pagamento, data).
-* Relatórios: duas cópias em CSV são gravadas em `recibos/`:
-
-  * Diário: `vendas-diario-YYYY-MM-DD.csv`
-  * Mensal: `vendas-mensal-YYYY-MM.csv`
+**Observação:** O campo `nome` é **obrigatório** (`NO`) para garantir a identificação correta do cliente no sistema.
 
 
-## Reset / limpar dados
-
-Para reiniciar os dados (apague os CSVs — serão recriados com cabeçalho na próxima execução):
-
-```bash
-rm -rf dados/*.csv
-rm -rf recibos/*.csv
-```
-
-(Windows: apague pela interface do Explorer ou PowerShell `Remove-Item`.)
-
-
-![Diagrama Diretórios](images/diagramadir.jpeg)
-![Diagrama Explicativo](images/diagramaexp.jpeg)
