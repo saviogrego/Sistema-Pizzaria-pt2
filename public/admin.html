@@ -1,0 +1,379 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Pizzaria — Administração</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <style>
+    :root{
+      --green:#0b8b3a;
+      --blue:#007bff;
+      --muted:#6b7280;
+      --card:#fff;
+      --bg:#f6f7f9;
+      --radius:10px;
+    }
+    *{box-sizing:border-box}
+    body{font-family:Arial,Helvetica,sans-serif;margin:0;padding:0;background:var(--bg);color:#111}
+    header{display:flex;justify-content:space-between;align-items:center;padding:14px;background:linear-gradient(90deg,var(--green),#05985a);color:white}
+    .wrap{max-width:1100px;margin:18px auto;padding:16px}
+    .grid{display:grid;grid-template-columns:2fr 1fr;gap:14px}
+    .card{background:var(--card);padding:14px;border-radius:var(--radius);box-shadow:0 8px 24px rgba(0,0,0,0.06)}
+    h2{margin:0 0 8px 0}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:8px;border-bottom:1px solid #eee;text-align:left}
+    .muted{color:var(--muted);font-size:0.95rem}
+    .btn{background:var(--green);color:white;border:0;padding:8px 10px;border-radius:8px;cursor:pointer}
+    .btn-danger{background:#b91c1c}
+    .btn-primary{background:var(--blue)}
+    .sections{display:flex;gap:12px}
+    .col{flex:1}
+    .small{font-size:0.9rem;color:var(--muted)}
+    .flex{display:flex;gap:8px;align-items:center}
+    input,select{padding:8px;border-radius:8px;border:1px solid #ddd}
+    .controls{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+    .right{display:flex;gap:8px;justify-content:flex-end}
+    .report-table{width:100%;border-collapse:collapse;margin-top:10px}
+    .report-table th,.report-table td{text-align:left;padding:8px;border-bottom:1px solid #ddd}
+    .report-table th{background:#f0f0f0;font-weight:bold}
+    .report-summary{background:#f9f9f9;padding:10px;border-radius:8px;margin-top:10px}
+  </style>
+</head>
+<body>
+  <header>
+    <div style="display:flex;gap:12px;align-items:center"><div style="width:36px;height:36px;border-radius:8px;background:white;color:var(--green);display:flex;align-items:center;justify-content:center;font-weight:700">PZ</div><div><strong>Pizzaria — Admin</strong></div></div>
+    <div>
+      <button id="logoutBtn" class="btn btn-danger">Logout</button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div id="loginBox" class="card">
+      <h3>Login Admin</h3>
+      <div class="muted">Use a senha administrativa para ver pedidos e gerenciar.</div>
+      <div style="margin-top:8px" class="controls">
+        <input id="adminPass" type="password" placeholder="senha" />
+        <button id="loginBtn" class="btn">Entrar</button>
+      </div>
+      <div id="loginMsg" class="small muted"></div>
+    </div>
+
+    <div id="adminUI" style="display:none">
+      <div class="grid" style="margin-top:14px">
+        <div>
+          <div class="card">
+            <h2>Pedidos em preparação</h2>
+            <div id="preparandoMsg" class="muted">Carregando...</div>
+            <table id="preparandoTable" style="display:none">
+              <thead><tr><th>ID</th><th>Cliente</th><th>Itens</th><th>Total</th><th>Status</th><th></th></tr></thead>
+              <tbody id="preparandoBody"></tbody>
+            </table>
+          </div>
+
+          <div class="card" style="margin-top:12px">
+            <h2>Pedidos finalizados</h2>
+            <div id="finalizadosMsg" class="muted">Carregando...</div>
+            <table id="finalizadosTable" style="display:none">
+              <thead><tr><th>ID</th><th>Cliente</th><th>Itens</th><th>Total</th><th>Status</th></tr></thead>
+              <tbody id="finalizadosBody"></tbody>
+            </table>
+          </div>
+
+          <div class="card" style="margin-top:12px">
+            <h3>Relatórios</h3>
+            <div style="display:flex;gap:8px;align-items:center">
+              <input id="r_data" type="date" />
+              <button id="btnRelDia" class="btn">Vendas do dia</button>
+            </div>
+            <div style="margin-top:8px;display:flex;gap:8px;align-items:center">
+              <input id="r_mes" type="month" />
+              <button id="btnRelMes" class="btn">Vendas do mês</button>
+            </div>
+            <div id="relOutput" style="margin-top:10px"></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card">
+            <h3>Clientes</h3>
+            <div id="clientsMsg" class="muted">Carregando...</div>
+            <ul id="clientsList"></ul>
+          </div>
+
+          <div class="card" style="margin-top:12px">
+            <h3>Produtos</h3>
+            <div id="productsMsg" class="muted">Carregando...</div>
+            <ul id="productsList"></ul>
+
+            <hr>
+
+            <h4>Criar Produto</h4>
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <input id="p_nome" placeholder="Nome"/>
+              <input id="p_categoria" placeholder="Categoria (pizza / bebida / sobremesa)"/>
+              <input id="p_preco" placeholder="Preço" type="number" step="0.01"/>
+              <div style="display:flex;gap:8px">
+                <button id="createProductBtn" class="btn">Criar produto</button>
+                <div id="prodMsg" class="small muted"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const API = '/api';
+  function headerWithPass() {
+    const pass = localStorage.getItem('adminPass') || '';
+    return { 'x-admin-pass': pass, 'Content-Type':'application/json' };
+  }
+
+  // Login / Logout / UI
+  document.getElementById('loginBtn').addEventListener('click', async () => {
+    const senha = document.getElementById('adminPass').value;
+    try {
+      const r = await fetch(API + '/admin/login', { method: 'POST', headers:{ 'Content-Type':'application/json'}, body: JSON.stringify({ senha }) });
+      if (!r.ok) {
+        document.getElementById('loginMsg').innerText = 'Senha inválida';
+        return;
+      }
+      localStorage.setItem('adminPass', senha);
+      showAdminUI();
+      await loadAllAdminData();
+    } catch (e) {
+      document.getElementById('loginMsg').innerText = 'Erro no login';
+    }
+  });
+
+  document.getElementById('logoutBtn').addEventListener('click', () => {
+    localStorage.removeItem('adminPass');
+    location.reload();
+  });
+
+  function showAdminUI(){
+    document.getElementById('loginBox').style.display='none';
+    document.getElementById('adminUI').style.display='block';
+  }
+
+  async function loadAllAdminData(){
+    await Promise.all([loadOrders(), loadClients(), loadProducts()]);
+  }
+  
+  // Pedidos (Aceitar/Finalizar)
+  async function finalizeOrder(id) {
+    if (!confirm('Finalizar pedido #' + id + ' ?')) return;
+    const resp = await fetch(API + `/admin/pedidos/${id}/confirm`, { 
+      method:'POST', 
+      headers: headerWithPass(), 
+      body: JSON.stringify({ metodo:'pix' })
+    });
+    if (!resp.ok) {
+      const err = await resp.json().catch(()=>({error:resp.statusText}));
+      alert('Erro ao finalizar pedido: ' + (err.error || resp.statusText));
+      return;
+    }
+    await loadAllAdminData();
+  }
+
+  async function acceptOrder(id) {
+    if (!confirm('Aceitar pedido #' + id + ' para preparação?')) return;
+    const resp = await fetch(API + `/admin/pedidos/${id}/confirm`, { 
+      method:'POST', 
+      headers: headerWithPass(), 
+      body: JSON.stringify({ metodo:'pix' })
+    });
+    if (!resp.ok) {
+      const err = await resp.json().catch(()=>({error:resp.statusText}));
+      alert('Erro ao aceitar pedido: ' + (err.error || resp.statusText));
+      return;
+    }
+    await loadAllAdminData();
+  }
+
+  // load orders and split into preparando / finalizados
+  async function loadOrders(){
+    const pMsg = document.getElementById('preparandoMsg');
+    const fMsg = document.getElementById('finalizadosMsg');
+    pMsg.innerText = 'Carregando...';
+    fMsg.innerText = 'Carregando...';
+    try {
+      const r = await fetch(API + '/admin/pedidos', { headers: headerWithPass() });
+      if (!r.ok) {
+        const err = await r.json().catch(()=>({error:r.statusText}));
+        pMsg.innerText = 'Erro: ' + (err.error || r.statusText);
+        fMsg.innerText = '';
+        return;
+      }
+      const rows = await r.json();
+
+      const preparando = rows.filter(x => x.status === 'preparando' || x.status === 'aberto');
+      const finalizados = rows.filter(x => x.status === 'finalizado');
+
+      // preparar tabela 'em preparação'
+      const pTable = document.getElementById('preparandoTable'); const pBody = document.getElementById('preparandoBody'); pBody.innerHTML = '';
+      if (preparando.length === 0) { pMsg.innerText = 'Nenhum pedido em preparação'; pTable.style.display='none'; } else {
+        pMsg.style.display='none'; pTable.style.display='';
+        for (const p of preparando) {
+          // CORREÇÃO: rota pública para itens — sem headers de admin
+          let items = [];
+          try {
+            const itemsRes = await fetch(`${API}/pedidos/${p.id}/itens`);
+            if (itemsRes.ok) items = await itemsRes.json();
+          } catch (err) {
+            console.error('Erro ao buscar itens do pedido', p.id, err);
+            items = [];
+          }
+          const itensText = items.map(i => `${i.nome} x${i.quantidade}`).join(', ');
+          const tr = document.createElement('tr');
+          
+          let buttonHtml = '';
+          if (p.status === 'aberto') {
+            buttonHtml = `<button class="acceptBtn btn" data-id="${p.id}">Aceitar</button>`;
+          } else if (p.status === 'preparando') {
+            buttonHtml = `<button class="finalizeBtn btn btn-primary" data-id="${p.id}">Finalizar</button>`;
+          }
+
+          tr.innerHTML = `<td>${p.id}</td><td>${p.cliente}</td><td>${itensText}</td><td>R$${Number(p.total).toFixed(2)}</td><td>${p.status}</td><td>${buttonHtml}</td>`;
+          pBody.appendChild(tr);
+        }
+        
+        // Atachar handlers (finalizar)
+        document.querySelectorAll('.finalizeBtn').forEach(b=>{
+          b.addEventListener('click', async (ev)=>{
+            const id = +ev.currentTarget.getAttribute('data-id');
+            await finalizeOrder(id);
+          });
+        });
+        
+        // Atachar handlers (aceitar)
+        document.querySelectorAll('.acceptBtn').forEach(b=>{
+          b.addEventListener('click', async (ev)=>{
+            const id = +ev.currentTarget.getAttribute('data-id');
+            await acceptOrder(id);
+          });
+        });
+      }
+
+      // preparar tabela 'finalizados'
+      const fTable = document.getElementById('finalizadosTable'); const fBody = document.getElementById('finalizadosBody'); fBody.innerHTML = '';
+      if (finalizados.length === 0) { fMsg.innerText = 'Nenhum pedido finalizado'; fTable.style.display='none'; } else {
+        fMsg.style.display='none'; fTable.style.display='';
+        for (const p of finalizados) {
+          // CORREÇÃO: rota pública para itens — sem headers de admin
+          let items = [];
+          try {
+            const itemsRes = await fetch(`${API}/pedidos/${p.id}/itens`);
+            if (itemsRes.ok) items = await itemsRes.json();
+          } catch (err) {
+            console.error('Erro ao buscar itens do pedido', p.id, err);
+            items = [];
+          }
+          const itensText = items.map(i => `${i.nome} x${i.quantidade}`).join(', ');
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${p.id}</td><td>${p.cliente}</td><td>${itensText}</td><td>R$${Number(p.total).toFixed(2)}</td><td>${p.status}</td>`;
+          fBody.appendChild(tr);
+        }
+      }
+    } catch (e) {
+      pMsg.innerText = 'Erro ao carregar pedidos';
+      fMsg.innerText = '';
+      console.error(e);
+    }
+  }
+
+  // Clientes e Produtos
+  async function loadClients(){
+    const msg = document.getElementById('clientsMsg'); msg.innerText = 'Carregando...';
+    try {
+      const r = await fetch(API + '/admin/clientes', { headers: headerWithPass() });
+      if (!r.ok) { const err = await r.json().catch(()=>({error:r.statusText})); msg.innerText = 'Erro: '+(err.error||r.statusText); return; }
+      const rows = await r.json();
+      msg.style.display='none';
+      const ul = document.getElementById('clientsList'); ul.innerHTML='';
+      rows.forEach(c => { const li = document.createElement('li'); li.innerText = `${c.id}: ${c.nome} (${c.email||''})`; ul.appendChild(li); });
+    } catch (e) { msg.innerText = 'Erro ao carregar clientes'; console.error(e); }
+  }
+
+  async function loadProducts(){
+    const msg = document.getElementById('productsMsg'); msg.innerText = 'Carregando...';
+    try {
+      const r = await fetch(API + '/produtos');
+      if (!r.ok) { const err = await r.json().catch(()=>({error:r.statusText})); msg.innerText = 'Erro: '+(err.error||r.statusText); return; }
+      const rows = await r.json();
+      msg.style.display='none';
+      const ul = document.getElementById('productsList'); ul.innerHTML='';
+      rows.forEach(p => { const li = document.createElement('li'); li.innerText = `${p.id}: ${p.nome} — ${p.categoria||''} — R$${Number(p.preco).toFixed(2)}`; ul.appendChild(li); });
+    } catch (e) { msg.innerText = 'Erro ao carregar produtos'; console.error(e); }
+  }
+
+  document.getElementById('createProductBtn').addEventListener('click', async () => {
+    const nome = document.getElementById('p_nome').value.trim();
+    const categoria = document.getElementById('p_categoria').value.trim();
+    const preco = Number(document.getElementById('p_preco').value);
+    if (!nome || isNaN(preco)) { document.getElementById('prodMsg').innerText = 'Nome e preço válidos'; return; }
+    const r = await fetch(API + '/admin/produtos', {
+      method:'POST', headers: headerWithPass(), body: JSON.stringify({ nome, categoria, preco })
+    });
+    if (!r.ok) { const err = await r.json().catch(()=>({error:r.statusText})); document.getElementById('prodMsg').innerText = 'Erro: '+(err.error||r.statusText); return; }
+    document.getElementById('prodMsg').innerText = 'Produto criado';
+    document.getElementById('p_nome').value=''; document.getElementById('p_categoria').value=''; document.getElementById('p_preco').value='';
+    await loadProducts();
+  });
+  
+  // Relatórios (formatados)
+  function renderReportOutput(rows) {
+    const outputDiv = document.getElementById('relOutput');
+    outputDiv.innerHTML = '';
+
+    // normaliza entrada (aceita array, objeto único ou vazio)
+    const data = Array.isArray(rows) ? rows : (rows ? [rows] : []);
+    if (data.length === 0) {
+      outputDiv.innerText = 'Nenhuma venda encontrada para o período.';
+      return;
+    }
+
+    const cols = ['id','metodo','valor','criado_em','cliente'];
+    let html = '<table class="report-table"><thead><tr>';
+    cols.forEach(c => html += `<th>${c}</th>`);
+    html += '</tr></thead><tbody>';
+
+    let totalGeral = 0;
+    data.forEach(r => {
+      html += '<tr>';
+      cols.forEach(c => {
+        const val = r[c] !== undefined && r[c] !== null ? r[c] : '';
+        html += `<td>${val}</td>`;
+        if (c === 'valor') totalGeral += Number(r[c] || 0);
+      });
+      html += '</tr>';
+    });
+    html += '</tbody></table>';
+    html += `<div class="report-summary"><strong>Total:</strong> R$${totalGeral.toFixed(2)}</div>`;
+    outputDiv.innerHTML = html;
+  }
+
+  document.getElementById('btnRelDia').addEventListener('click', async () => {
+    const d = document.getElementById('r_data').value;
+    if (!d) { alert('Escolha uma data'); return; }
+    const r = await fetch(API + `/admin/relatorios/diario/${d}`, { headers: headerWithPass() });
+    if (!r.ok) { alert('Erro no relatório'); return; }
+    const rows = await r.json();
+    renderReportOutput(rows);
+  });
+
+  document.getElementById('btnRelMes').addEventListener('click', async () => {
+    const m = document.getElementById('r_mes').value;
+    if (!m) { alert('Escolha mês'); return; }
+    const r = await fetch(API + `/admin/relatorios/diario/${m}-01`, { headers: headerWithPass() });
+    if (!r.ok) { alert('Erro no relatório'); return; }
+    const rows = await r.json();
+    renderReportOutput(rows);
+  });
+
+  // se já logado, mostra
+  if (localStorage.getItem('adminPass')) { showAdminUI(); loadAllAdminData(); }
+</script>
+</body>
+</html>

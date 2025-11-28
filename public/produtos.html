@@ -1,0 +1,34 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Produtos - Pizzaria</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header><h1>Produtos</h1></header>
+  <div class="container">
+    <a href="/" class="card small">← Voltar</a>
+
+    <h2>Novo produto</h2>
+    <div class="form-inline">
+      <input id="nome" placeholder="Nome do produto">
+      <select id="categoria">
+        <option value="pizza">pizza</option>
+        <option value="bebida">bebida</option>
+        <option value="sobremesa">sobremesa</option>
+      </select>
+      <input id="preco" placeholder="Preço (ex: 10.00)" type="number" step="0.01">
+      <button id="btnAdd">Adicionar</button>
+    </div>
+
+    <h2>Lista de produtos</h2>
+    <table class="table" id="tableProdutos">
+      <thead><tr><th>ID</th><th>Nome</th><th>Categoria</th><th>Preço</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <script src="/js/app-produtos.js"></script>
+</body>
+</html>

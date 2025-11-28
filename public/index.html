@@ -1,0 +1,359 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Pizzaria — Cliente</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    :root{
+      --green:#0b8b3a;
+      --muted:#6b7280;
+      --card:#ffffff;
+      --bg:#f6f7f9;
+      --radius:12px;
+      --shadow: 0 6px 18px rgba(11,139,58,0.08);
+      font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:#111}
+    header{
+      background:linear-gradient(90deg,var(--green),#05985a);
+      color:white;padding:18px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;
+    }
+    header .brand{font-weight:700;font-size:1.15rem;display:flex;align-items:center;gap:12px}
+    header nav a{color:rgba(255,255,255,0.95);text-decoration:none;padding:6px 12px;border-radius:8px;background:rgba(0,0,0,0.08)}
+    .wrap{max-width:1100px;margin:28px auto;padding:0 18px}
+    .top{display:flex;gap:18px;align-items:flex-end;flex-wrap:wrap;justify-content:space-between}
+    h2{margin:0 0 14px 0}
+    .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;margin-bottom:8px}
+    .tab{padding:8px 12px;border-radius:10px;background:transparent;border:1px solid transparent;color:var(--muted);cursor:pointer}
+    .tab.active{background:var(--card);border-color:#e6e9ee;color:#111;box-shadow:0 6px 12px rgba(0,0,0,0.06)}
+    .grid{
+      display:grid;
+      grid-template-columns:repeat(auto-fill,minmax(240px,1fr));
+      gap:16px;margin-top:6px;
+    }
+    .card{
+      background:var(--card);border-radius:var(--radius);padding:14px;border:1px solid #e6e9ee;box-shadow:var(--shadow);
+      display:flex;flex-direction:column;gap:8px;
+    }
+    .card .meta{color:var(--muted);font-size:0.9rem}
+    .card .price{font-weight:700}
+    .card .actions{margin-top:auto;display:flex;gap:8px;align-items:center}
+    input[type=number]{width:64px;padding:6px;border-radius:8px;border:1px solid #ddd}
+    button.btn{background:var(--green);color:white;border:0;padding:8px 12px;border-radius:10px;cursor:pointer}
+    .cart{
+      position:fixed;right:20px;bottom:20px;width:320px;background:var(--card);border-radius:14px;padding:12px;border:1px solid #e6e9ee;
+      box-shadow:0 12px 30px rgba(0,0,0,0.08);
+    }
+    .cart h4{margin:0 0 8px 0}
+    .cart-list{max-height:240px;overflow:auto;margin-bottom:8px}
+    .cart-item{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed #efefef}
+    .cart-actions{display:flex;gap:8px;align-items:center;justify-content:space-between}
+    .small{font-size:0.9rem;color:var(--muted)}
+    .msg{color:green;margin-top:10px}
+    .err{color:#b91c1c;margin-top:10px}
+
+    /* modal checkout */
+    .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.4);z-index:40}
+    .modal.open{display:flex}
+    .modal-card{width:100%;max-width:520px;background:var(--card);padding:18px;border-radius:12px;border:1px solid #e6e9ee}
+    label{display:block;margin-top:8px;font-size:0.9rem}
+    input[type=text], input[type=email], textarea, select{width:100%;padding:8px;border-radius:8px;border:1px solid #ddd;margin-top:6px}
+    .row{display:flex;gap:8px}
+    .muted{color:var(--muted);font-size:0.9rem}
+
+    /* responsividade */
+    @media (max-width:700px){
+      .cart{right:12px;left:12px;width:auto}
+      .top{flex-direction:column;align-items:stretch}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div style="width:36px;height:36px;background:white;border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--green);font-weight:700">PZ</div>
+      <div>Turbo Pizza</div>
+    </div>
+    <nav>
+      <a href="/admin.html">Entrar como administração</a>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <div class="top">
+      <div>
+        <h2>Cardápio</h2>
+        <div class="muted">Selecione os produtos, ajuste quantidade e finalize no carrinho.</div>
+      </div>
+      <div class="muted">Atendimento rápido • Entregas locais</div>
+    </div>
+
+    <!-- abas por categoria -->
+    <div class="tabs" id="tabs"></div>
+
+    <div class="grid" id="produtos"></div>
+  </main>
+
+  <div class="cart" id="cart">
+    <h4>Carrinho</h4>
+    <div class="cart-list" id="cartItems">(vazio)</div>
+    <div style="display:flex;gap:8px;align-items:center;justify-content:space-between">
+      <div><strong id="subtotal">R$0.00</strong></div>
+      <div>
+        <button class="btn" id="openCheckout">Finalizar</button>
+      </div>
+    </div>
+    <div class="muted" style="margin-top:8px;font-size:0.85rem">Você pode adicionar seu cadastro no momento da finalização.</div>
+  </div>
+
+  <!-- modal checkout -->
+  <div id="modal" class="modal" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true">
+      <h3>Finalizar pedido</h3>
+      <div class="muted">Preencha seus dados. Se já possuir cadastro, informe o mesmo e usaremos seu registro.</div>
+
+      <label>Nome</label>
+      <input id="c_nome" type="text" placeholder="Seu nome completo" />
+
+      <label>Telefone</label>
+      <input id="c_telefone" type="text" placeholder="(xx) xxxxx-xxxx" />
+
+      <label>Email</label>
+      <input id="c_email" type="email" placeholder="seu@email.com" />
+
+      <label>Endereço</label>
+      <textarea id="c_endereco" rows="2" placeholder="Rua, número, bairro, cidade"></textarea>
+
+      <label>Forma de pagamento (opcional)</label>
+      <select id="c_metodo">
+        <option value="pix">PIX</option>
+        <option value="debito">Débito</option>
+        <option value="credito">Crédito</option>
+      </select>
+
+      <div style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end">
+        <button id="confirmOrder" class="btn">Enviar pedido</button>
+        <button id="closeModal" style="background:transparent;border:0;color:var(--muted);cursor:pointer">Cancelar</button>
+      </div>
+      <div id="modalMsg" class="msg"></div>
+      <div id="modalErr" class="err"></div>
+    </div>
+  </div>
+
+<script>
+  let produtos = [];
+  const cart = [];
+  let categorias = [];
+  let selectedCategoria = null;
+
+  function normalizeCategoria(c) {
+    if (!c) return 'outros';
+    const s = String(c).trim().toLowerCase();
+    if (s === '') return 'outros';
+    return s;
+  }
+  function labelFromCategoria(key) {
+    if (key === 'pizza' || key === 'pizzas') return 'Pizzas';
+    if (key === 'bebida' || key === 'bebidas') return 'Bebidas';
+    if (key === 'sobremesa' || key === 'sobremesas') return 'Sobremesas';
+    if (key === 'outros') return 'Outros';
+    return key.charAt(0).toUpperCase() + key.slice(1);
+  }
+
+  async function carregarProdutos() {
+    try {
+      const res = await fetch('/api/produtos');
+      if (!res.ok) throw new Error('erro ao buscar produtos');
+      produtos = await res.json();
+    } catch (e) {
+      console.error('Erro ao buscar produtos', e);
+      produtos = [];
+    }
+
+    const map = new Map();
+    produtos.forEach(p => {
+      const key = normalizeCategoria(p.categoria);
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(p);
+    });
+
+    categorias = Array.from(map.keys());
+    const order = ['pizza','pizzas','bebida','bebidas','sobremesa','sobremesas','outros'];
+    categorias.sort((a,b) => {
+      const ia = order.indexOf(a);
+      const ib = order.indexOf(b);
+      if (ia === -1 && ib === -1) return a.localeCompare(b);
+      if (ia === -1) return 1;
+      if (ib === -1) return -1;
+      return ia - ib;
+    });
+
+    selectedCategoria = categorias[0] || 'outros';
+    renderTabs(map);
+    renderProdutosPorCategoria(map, selectedCategoria);
+  }
+
+  function renderTabs(map) {
+    const tabsEl = document.getElementById('tabs');
+    tabsEl.innerHTML = '';
+    categorias.forEach(key => {
+      const count = (map.get(key) || []).length;
+      const btn = document.createElement('button');
+      btn.className = 'tab' + (key === selectedCategoria ? ' active' : '');
+      btn.innerText = `${labelFromCategoria(key)} (${count})`;
+      btn.onclick = () => {
+        selectedCategoria = key;
+        Array.from(tabsEl.children).forEach(c => c.classList.remove('active'));
+        btn.classList.add('active');
+        renderProdutosPorCategoria(map, key);
+      };
+      tabsEl.appendChild(btn);
+    });
+  }
+
+  function renderProdutosPorCategoria(map, key) {
+    const list = map.get(key) || [];
+    const div = document.getElementById('produtos');
+    div.innerHTML = '';
+    if (list.length === 0) {
+      div.innerHTML = `<div class="muted">Nenhum produto nesta categoria.</div>`;
+      return;
+    }
+    list.forEach(p => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `
+        <div>
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <div><strong>${p.nome}</strong></div>
+            <div class="price">R$${Number(p.preco).toFixed(2)}</div>
+          </div>
+          <div class="meta">${p.categoria ?? ''}</div>
+        </div>
+        <div class="actions">
+          <input type="number" id="q-${p.id}" min="1" value="1" />
+          <button class="btn" onclick="addToCart(${p.id})">Adicionar</button>
+        </div>
+      `;
+      div.appendChild(card);
+    });
+  }
+
+  function addToCart(id) {
+    const qInput = document.getElementById('q-'+id);
+    const q = Number(qInput?.value) || 1;
+    const prod = produtos.find(x => x.id === id);
+    if (!prod) return;
+    const existing = cart.find(c => c.id === id);
+    if (existing) existing.q += q;
+    else cart.push({ id, nome: prod.nome, preco: Number(prod.preco), q });
+    renderCart();
+  }
+
+  function renderCart() {
+    const el = document.getElementById('cartItems');
+    if (cart.length === 0) { el.innerText = '(vazio)'; document.getElementById('subtotal').innerText = 'R$0.00'; return; }
+    el.innerHTML = cart.map(c => `<div class="cart-item"><div>${c.nome} <small class="small">x${c.q}</small></div><div>R$${(c.preco*c.q).toFixed(2)}</div></div>`).join('');
+    const total = cart.reduce((s,c)=>s + c.preco*c.q, 0);
+    document.getElementById('subtotal').innerText = `R$${total.toFixed(2)}`;
+  }
+
+  const modal = document.getElementById('modal');
+  document.getElementById('openCheckout').addEventListener('click', () => {
+    if (cart.length === 0) { alert('Carrinho vazio'); return; }
+    document.getElementById('modalMsg').innerText = '';
+    document.getElementById('modalErr').innerText = '';
+    modal.classList.add('open');
+  });
+  document.getElementById('closeModal').addEventListener('click', () => {
+    modal.classList.remove('open');
+    document.getElementById('modalMsg').innerText = '';
+    document.getElementById('modalErr').innerText = '';
+  });
+
+  // Confirm: cria cliente (se necessário) e cria pedido.
+  document.getElementById('confirmOrder').addEventListener('click', async () => {
+    document.getElementById('modalMsg').innerText = '';
+    document.getElementById('modalErr').innerText = '';
+
+    const nome = document.getElementById('c_nome').value.trim();
+    const telefone = document.getElementById('c_telefone').value.trim();
+    const email = document.getElementById('c_email').value.trim();
+    const endereco = document.getElementById('c_endereco').value.trim();
+    const metodo = document.getElementById('c_metodo').value;
+
+    if (!nome || !telefone || !email || !endereco) {
+      document.getElementById('modalErr').innerText = 'Preencha todos os campos';
+      return;
+    }
+
+    let clienteId = null;
+    try {
+      // busca clientes para checar por email
+      const clientesRes = await fetch('/api/clientes');
+      if (!clientesRes.ok) throw new Error('Erro ao buscar clientes');
+      const clientes = await clientesRes.json();
+      const found = clientes.find(c => c.email && c.email.toLowerCase() === email.toLowerCase());
+      if (found) clienteId = found.id;
+      else {
+        // criar novo cliente
+        const createRes = await fetch('/api/clientes', {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ nome, telefone, email, endereco })
+        });
+        if (!createRes.ok) {
+          const err = await createRes.json().catch(()=>({error:createRes.statusText}));
+          document.getElementById('modalErr').innerText = 'Erro ao criar cliente: ' + (err.error||createRes.statusText);
+          return;
+        }
+        const newc = await createRes.json();
+        clienteId = newc.id;
+      }
+    } catch (e) {
+      console.error(e);
+      document.getElementById('modalErr').innerText = 'Erro ao verificar/registrar cliente.';
+      return;
+    }
+
+    if (!clienteId) { document.getElementById('modalErr').innerText = 'Não foi possível obter cliente.'; return; }
+
+    // criar lista de produtos conforme quantidade
+    const idsProdutos = [];
+    cart.forEach(c => { for (let i=0;i<c.q;i++) idsProdutos.push(c.id); });
+
+    // criar pedido (IMPORTANTE: não confirmamos/pagamos aqui — admin fará a finalização)
+    try {
+      const pedidoRes = await fetch('/api/pedidos', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ clienteId, idsProdutos })
+      });
+      if (!pedidoRes.ok) {
+        const err = await pedidoRes.json().catch(()=>({error:pedidoRes.statusText}));
+        document.getElementById('modalErr').innerText = 'Erro ao criar pedido: ' + (err.error||pedidoRes.statusText);
+        return;
+      }
+      const pedido = await pedidoRes.json();
+
+      // mensagem clara: pedido enviado para a cozinha / administração
+      document.getElementById('modalMsg').innerText = `Pedido #${pedido.id} criado com sucesso! Total R$${Number(pedido.total).toFixed(2)} — seu pedido será processado pela pizzaria.`;
+      cart.length = 0;
+      renderCart();
+
+      // fecha modal após 2s
+      setTimeout(()=>{ modal.classList.remove('open'); document.getElementById('modalMsg').innerText=''; }, 1800);
+    } catch (e) {
+      console.error(e);
+      document.getElementById('modalErr').innerText = 'Erro ao processar pedido.';
+    }
+  });
+
+  // inicia
+  carregarProdutos();
+  renderCart();
+</script>
+</body>
+</html>

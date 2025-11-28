@@ -1,374 +1,9 @@
-// ===============================
-// Imports
-// ===============================
-import * as fs from "fs";
-import * as path from "path";
+// src/index.ts
+import { pool } from "./database";
 import * as readline from "readline";
 import { stdin as input, stdout as output } from "process";
 
-// ===============================
-// Definição dos caminhos
-// ===============================
-const basePath = process.cwd();
-const pastaDados = path.join(basePath, "dados");
-const pastaRecibos = path.join(basePath, "recibos");
-
-// arquivos principais
-const arquivoClientes = path.join(pastaDados, "clientes.csv");
-const arquivoProdutos = path.join(pastaDados, "produtos.csv");
-const arquivoPedidos = path.join(pastaDados, "pedidos.csv");
-
-// ===============================
-// Função para preparar o ambiente
-// ===============================
-function prepararAmbiente() {
-  if (!fs.existsSync(pastaDados)) fs.mkdirSync(pastaDados);
-  if (!fs.existsSync(pastaRecibos)) fs.mkdirSync(pastaRecibos);
-
-  if (!fs.existsSync(arquivoClientes)) {
-    fs.writeFileSync(arquivoClientes, "id,nome,telefone,email\n");
-  }
-
-  if (!fs.existsSync(arquivoProdutos)) {
-    fs.writeFileSync(arquivoProdutos, "id,nome,categoria,preco\n");
-  }
-
-  if (!fs.existsSync(arquivoPedidos)) {
-    fs.writeFileSync(arquivoPedidos, "id,cliente,produtos,total,data\n");
-  }
-}
-
-// chama logo no início
-prepararAmbiente();
-
-// ===============================
-// Auxiliar: separa uma linha CSV respeitando aspas
-// ===============================
-function splitCSVLine(line: string): string[] {
-  const cols: string[] = [];
-  let cur = "";
-  let inQuotes = false;
-
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-
-    if (ch === '"') {
-      inQuotes = !inQuotes;
-      continue;
-    }
-
-    if (ch === "," && !inQuotes) {
-      cols.push(cur);
-      cur = "";
-      continue;
-    }
-
-    cur += ch;
-  }
-
-  cols.push(cur);
-  return cols.map(s => s.trim());
-}
-
-// ===============================
-// Funções de Cliente
-// ===============================
-function cadastrarCliente(nome: string, telefone: string, email: string) {
-  const clientes = fs.readFileSync(arquivoClientes, "utf-8").split(/\r?\n/).filter(l => l.trim() !== "");
-  const id = clientes.length; // id simples
-  const linha = `${id},${nome},${telefone},${email}\n`;
-  fs.appendFileSync(arquivoClientes, linha);
-  console.log(`Cliente ${nome} cadastrado com sucesso!`);
-}
-
-function listarClientes() {
-  const conteudo = fs.readFileSync(arquivoClientes, "utf-8");
-  const linhas = conteudo.split(/\r?\n/).filter(l => l.trim() !== "");
-  console.log("=== Clientes ===");
-  if (linhas.length <= 1) {
-    console.log("Nenhum cliente cadastrado.");
-    return;
-  }
-  linhas.slice(1).forEach((linha: string) => {
-    const cols = splitCSVLine(linha);
-    const id = cols[0] ?? "";
-    const nome = cols[1] ?? "";
-    const telefone = cols[2] ?? "";
-    const email = cols[3] ?? "";
-    console.log(`${id}: ${nome} | ${telefone} | ${email}`);
-  });
-}
-
-// ===============================
-// Editar cliente (agora async) — substitui a versão anterior
-// ===============================
-async function editarCliente(idCliente: number): Promise<void> {
-  const conteudo = fs.readFileSync(arquivoClientes, "utf-8");
-  const linhas = conteudo.split(/\r?\n/).filter(l => l.trim() !== "");
-  if (linhas.length <= 1) {
-    console.log("Nenhum cliente cadastrado.");
-    return;
-  }
-  const header = linhas[0];
-  const dados = linhas.slice(1);
-  const idx = dados.findIndex(l => splitCSVLine(l)[0] === String(idCliente));
-  if (idx === -1) {
-    console.log("Cliente não encontrado.");
-    return;
-  }
-  const cols = splitCSVLine(dados[idx]);
-  const atualNome = cols[1] ?? "";
-  const atualTelefone = cols[2] ?? "";
-  const atualEmail = cols[3] ?? "";
-
-  console.log(`Cliente encontrado: ${cols[0]}: ${atualNome} | ${atualTelefone} | ${atualEmail}`);
-
-  const novoNome = (await perguntar(`Nome [${atualNome}]: `)) || atualNome;
-  const novoTelefone = (await perguntar(`Telefone [${atualTelefone}]: `)) || atualTelefone;
-  const novoEmail = (await perguntar(`Email [${atualEmail}]: `)) || atualEmail;
-
-  dados[idx] = `${cols[0]},${novoNome},${novoTelefone},${novoEmail}`;
-  const novoConteudo = [header, ...dados].join("\n") + "\n";
-  fs.writeFileSync(arquivoClientes, novoConteudo);
-  console.log("Cliente atualizado com sucesso!");
-}
-
-// ===============================
-// Excluir cliente (agora async) — substitui a versão anterior
-// ===============================
-async function excluirCliente(idCliente: number): Promise<void> {
-  const conteudo = fs.readFileSync(arquivoClientes, "utf-8");
-  const linhas = conteudo.split(/\r?\n/).filter(l => l.trim() !== "");
-  if (linhas.length <= 1) {
-    console.log("Nenhum cliente cadastrado.");
-    return;
-  }
-  const header = linhas[0];
-  const dados = linhas.slice(1);
-  const idx = dados.findIndex(l => splitCSVLine(l)[0] === String(idCliente));
-  if (idx === -1) {
-    console.log("Cliente não encontrado.");
-    return;
-  }
-
-  const cols = splitCSVLine(dados[idx]);
-  const nome = cols[1] ?? "";
-
-  const pedidosConteudo = fs.readFileSync(arquivoPedidos, "utf-8");
-  const pedidosLinhas = pedidosConteudo.split(/\r?\n/).filter(l => l.trim() !== "");
-  const temPedidos = pedidosLinhas.slice(1).some(l => {
-    const p = splitCSVLine(l);
-    return (p[1] ?? "") === nome;
-  });
-
-  if (temPedidos) {
-    console.log("Atenção: existem pedidos associados a esse cliente. Remover o cliente não apagará pedidos antigos.");
-  }
-
-  const confirma = await perguntar(`Confirma exclusão do cliente ${nome}? (s/n): `);
-  if (confirma.toLowerCase() !== "s") {
-    console.log("Operação cancelada.");
-    return;
-  }
-
-  dados.splice(idx, 1);
-  const novoConteudo = [header, ...dados].join("\n") + "\n";
-  fs.writeFileSync(arquivoClientes, novoConteudo);
-  console.log("Cliente excluído com sucesso!");
-}
-
-
-// ===============================
-// Funções de Produto
-// ===============================
-function cadastrarProduto(nome: string, categoria: string, preco: number) {
-  const produtos = fs.readFileSync(arquivoProdutos, "utf-8").split(/\r?\n/).filter(l => l.trim() !== "");
-  const id = produtos.length;
-  const linha = `${id},${nome},${categoria},${preco.toFixed(2)}\n`;
-  fs.appendFileSync(arquivoProdutos, linha);
-  console.log(`Produto ${nome} cadastrado com sucesso!`);
-}
-
-function listarProdutos() {
-  const conteudo = fs.readFileSync(arquivoProdutos, "utf-8");
-  const linhas = conteudo.split(/\r?\n/).filter(l => l.trim() !== "");
-  console.log("=== Produtos ===");
-  if (linhas.length <= 1) {
-    console.log("Nenhum produto cadastrado.");
-    return;
-  }
-  linhas.slice(1).forEach((linha: string) => {
-    const cols = splitCSVLine(linha);
-    const id = cols[0] ?? "";
-    const nome = cols[1] ?? "";
-    const categoria = cols[2] ?? "";
-    const preco = cols[3] ?? "";
-    console.log(`${id}: ${nome} | ${categoria} | R$${preco}`);
-  });
-}
-
-// ===============================
-// Funções de Pedido
-// ===============================
-function registrarPedido(idCliente: number, idsProdutos: number[]) {
-  const clientes = fs.readFileSync(arquivoClientes, "utf-8").split(/\r?\n/).filter(l => l.trim() !== "");
-  const clienteLinha = clientes.find(l => splitCSVLine(l)[0] === String(idCliente));
-  if (!clienteLinha) {
-    console.log("Cliente não encontrado!");
-    return;
-  }
-  const cliente = splitCSVLine(clienteLinha)[1];
-
-  const produtos = fs.readFileSync(arquivoProdutos, "utf-8").split(/\r?\n/).filter(l => l.trim() !== "");
-  let total = 0;
-  const nomesProdutos: string[] = [];
-  const produtosNaoEncontrados: number[] = [];
-
-  idsProdutos.forEach((id) => {
-    const produtoLinha = produtos.find(p => splitCSVLine(p)[0] === String(id));
-    if (produtoLinha) {
-      const partes = splitCSVLine(produtoLinha);
-      nomesProdutos.push(partes[1]);
-      total += parseFloat(partes[3] ?? "0");
-    } else {
-      produtosNaoEncontrados.push(id);
-    }
-  });
-
-  if (produtosNaoEncontrados.length > 0) {
-    console.log(`Atenção: produtos com IDs ${produtosNaoEncontrados.join(", ")} não foram encontrados e foram ignorados.`);
-  }
-
-  const pedidos = fs.readFileSync(arquivoPedidos, "utf-8").split(/\r?\n/).filter(l => l.trim() !== "");
-  const idPedido = pedidos.length;
-  const data = new Date().toISOString();
-  const linha = `${idPedido},${cliente},"${nomesProdutos.join(";")}",${total.toFixed(2)},${data}\n`;
-  fs.appendFileSync(arquivoPedidos, linha);
-
-  console.log(`Pedido do cliente ${cliente} registrado com sucesso! Total: R$${total.toFixed(2)}`);
-}
-
-function listarPedidos() {
-  if (!fs.existsSync(arquivoPedidos)) {
-    console.log("=== Pedidos ===");
-    console.log("Nenhum pedido registrado.");
-    return;
-  }
-
-  const conteudo = fs.readFileSync(arquivoPedidos, "utf-8");
-  const linhas = conteudo.split(/\r?\n/).filter(l => l.trim() !== "");
-
-  if (linhas.length <= 1) {
-    console.log("=== Pedidos ===");
-    console.log("Nenhum pedido registrado.");
-    return;
-  }
-
-  console.log("=== Pedidos ===");
-  linhas.slice(1).forEach((linha: string) => {
-    const cols = splitCSVLine(linha);
-    if (cols.length < 5) return;
-    const id = cols[0] ?? "";
-    const cliente = cols[1] ?? "";
-    const produtosRaw = cols[2] ?? "";
-    const total = cols[3] ?? "";
-    const data = cols[4] ?? "";
-
-    const produtosFormatados = produtosRaw.replace(/^"|"$/g, "").replace(/;/g, ", ");
-    console.log(`${id}: ${cliente} | ${produtosFormatados} | R$${total} | ${data}`);
-  });
-}
-
-// ===============================
-// Relatórios: criar/appender para diário e mensal
-// ===============================
-function appendVendaAoRelatorio(idPedido: string, cliente: string, produtosRaw: string, total: string, pagamento: string, dataISO: string) {
-  // nomes de arquivo
-  const data = new Date(dataISO);
-  const diario = path.join(pastaRecibos, `vendas-diario-${data.toISOString().slice(0,10)}.csv`); // YYYY-MM-DD
-  const mensal = path.join(pastaRecibos, `vendas-mensal-${data.toISOString().slice(0,7)}.csv`); // YYYY-MM
-
-  const linhaRel = `${idPedido},${cliente},"${produtosRaw.replace(/"/g, "'")}",${total},${pagamento},${dataISO}\n`;
-
-  if (!fs.existsSync(diario)) {
-    fs.writeFileSync(diario, "id,cliente,produtos,total,pagamento,data\n");
-  }
-  fs.appendFileSync(diario, linhaRel);
-
-  if (!fs.existsSync(mensal)) {
-    fs.writeFileSync(mensal, "id,cliente,produtos,total,pagamento,data\n");
-  }
-  fs.appendFileSync(mensal, linhaRel);
-}
-
-// Remove um pedido do arquivo pedidos.csv (procura pelo id do pedido na primeira coluna)
-function removerPedidoPorId(idPedido: string) {
-  const conteudo = fs.readFileSync(arquivoPedidos, "utf-8");
-  const linhas = conteudo.split(/\r?\n/).filter(l => l.trim() !== "");
-  const header = linhas[0] ?? "id,cliente,produtos,total,data";
-  const dados = linhas.slice(1);
-  const novoDados = dados.filter(l => splitCSVLine(l)[0] !== idPedido);
-  const novoConteudo = [header, ...novoDados].join("\n") + "\n";
-  fs.writeFileSync(arquivoPedidos, novoConteudo);
-}
-
-// Confirmação / pagamento do pedido — gera recibo no terminal e move para relatórios
-// ===============================
-// confirmarPedidoFluxo (agora async)
-// ===============================
-async function confirmarPedidoFluxo(idPedido: number): Promise<void> {
-  const conteudo = fs.readFileSync(arquivoPedidos, "utf-8");
-  const linhas = conteudo.split(/\r?\n/).filter(l => l.trim() !== "");
-  if (linhas.length <= 1) {
-    console.log("Nenhum pedido registrado.");
-    return;
-  }
-
-  const linhaPedido = linhas.slice(1).find(l => splitCSVLine(l)[0] === String(idPedido));
-  if (!linhaPedido) {
-    console.log("Pedido não encontrado.");
-    return;
-  }
-
-  const cols = splitCSVLine(linhaPedido);
-  const id = cols[0];
-  const cliente = cols[1];
-  const produtosRaw = cols[2].replace(/^"|"$/g, "");
-  const total = cols[3];
-  const dataISO = cols[4];
-
-  // perguntar forma de pagamento (agora aguardamos corretamente)
-  let metodo = await perguntar("Forma de pagamento (debito/credito/pix): ");
-  metodo = metodo.toLowerCase().trim();
-  if (!["debito", "credito", "pix"].includes(metodo)) {
-    console.log("Forma de pagamento inválida. Use 'debito', 'credito' ou 'pix'. Operação cancelada.");
-    return;
-  }
-
-  // gerar recibo no terminal
-  console.log("\n===== RECIBO =====");
-  console.log(`Pedido: ${id}`);
-  console.log(`Cliente: ${cliente}`);
-  console.log(`Produtos: ${produtosRaw.replace(/;/g, ", ")}`);
-  console.log(`Valor: R$${parseFloat(total).toFixed(2)}`);
-  console.log(`Pagamento: ${metodo.toUpperCase()}`);
-  console.log(`Data: ${new Date().toISOString()}`);
-  console.log("Pagamento recebido. Obrigado!");
-  console.log("==================\n");
-
-  // mover para relatórios (diário e mensal)
-  appendVendaAoRelatorio(id, cliente, produtosRaw, total, metodo, new Date().toISOString());
-
-  // remover do arquivo pedidos
-  removerPedidoPorId(String(id));
-
-  console.log("Pedido confirmado, pago e movido para os relatórios (diário e mensal).");
-}
-
-
-// ===============================
-// Função para perguntar ao usuário
-// ===============================
+/* função perguntar - igual a sua */
 function perguntar(pergunta: string): Promise<string> {
   const rl = readline.createInterface({ input, output });
   return new Promise(resolve => {
@@ -379,14 +14,240 @@ function perguntar(pergunta: string): Promise<string> {
   });
 }
 
-// ===============================
-// Função Main (menu com novas opções) - atualizado para await nas calls async
-// ===============================
+/* CLIENTES */
+export async function cadastrarClienteDB(nome: string, telefone?: string, email?: string) {
+  const query = `INSERT INTO clientes (nome, telefone, email) VALUES ($1, $2, $3) RETURNING id, nome`;
+  const values = [nome, telefone || null, email || null];
+  const res = await pool.query(query, values);
+  console.log(`Cliente ${res.rows[0].nome} cadastrado com id ${res.rows[0].id}`);
+}
+
+export async function listarClientesDB() {
+  const res = await pool.query(`SELECT id, nome, telefone, email FROM clientes ORDER BY id`);
+  if (res.rowCount === 0) {
+    console.log("Nenhum cliente cadastrado.");
+    return;
+  }
+  console.log("=== Clientes ===");
+  res.rows.forEach((r: any) => {
+    console.log(`${r.id}: ${r.nome} | ${r.telefone ?? ""} | ${r.email ?? ""}`);
+  });
+}
+
+/* PRODUTOS */
+export async function cadastrarProdutoDB(nome: string, categoria: string, preco: number) {
+  const q = `INSERT INTO produtos (nome, categoria, preco) VALUES ($1, $2, $3) RETURNING id, nome`;
+  const r = await pool.query(q, [nome, categoria || null, preco]);
+  console.log(`Produto ${r.rows[0].nome} cadastrado com id ${r.rows[0].id}`);
+}
+
+export async function listarProdutosDB() {
+  const res = await pool.query(`SELECT id, nome, categoria, preco FROM produtos ORDER BY id`);
+  if (res.rowCount === 0) {
+    console.log("Nenhum produto cadastrado.");
+    return;
+  }
+  console.log("=== Produtos ===");
+  res.rows.forEach((r: any) => {
+    console.log(`${r.id}: ${r.nome} | ${r.categoria ?? ""} | R$${Number(r.preco).toFixed(2)}`);
+  });
+}
+
+/* PEDIDOS */
+export async function registrarPedidoDB(clienteId: number, idsProdutos: number[]) {
+  // vamos criar o pedido e os itens em transação
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    // checa cliente
+    const clienteRes = await client.query(`SELECT id, nome FROM clientes WHERE id = $1`, [clienteId]);
+    if (clienteRes.rowCount === 0) {
+      console.log("Cliente não encontrado!");
+      await client.query("ROLLBACK");
+      return;
+    }
+    const clienteNome = clienteRes.rows[0].nome;
+
+    // criar pedido com data_pedido = now()
+    const pedidoRes = await client.query(
+      `INSERT INTO pedidos (cliente_id, total, status, data_pedido) VALUES ($1, $2, 'aberto', now()) RETURNING id`,
+      [clienteId, 0]
+    );
+    const pedidoId = pedidoRes.rows[0].id;
+
+    // montar itens e calcular total
+    const itens: {produtoId:number, quantidade:number, preco:number}[] = [];
+    let total = 0;
+    for (const pid of idsProdutos) {
+      const prodRes = await client.query(`SELECT id, nome, preco FROM produtos WHERE id = $1`, [pid]);
+      if (prodRes.rowCount === 0) {
+        console.log(`Produto com id ${pid} não encontrado — será ignorado.`);
+        continue;
+      }
+      const p = prodRes.rows[0];
+      itens.push({ produtoId: p.id, quantidade: 1, preco: Number(p.preco) });
+      // insere item no pedido
+      await client.query(
+        `INSERT INTO pedido_itens (pedido_id, produto_id, quantidade, preco_unitario) VALUES ($1, $2, $3, $4)`,
+        [pedidoId, p.id, 1, Number(p.preco)]
+      );
+      total += Number(p.preco) * 1;
+    }
+
+    if (itens.length === 0) {
+      console.log("Nenhum produto válido informado. Pedido cancelado.");
+      await client.query("ROLLBACK");
+      return;
+    }
+
+    // atualiza total do pedido
+    await client.query(`UPDATE pedidos SET total = $1 WHERE id = $2`, [total, pedidoId]);
+
+    await client.query("COMMIT");
+    console.log(`Pedido ${pedidoId} do cliente ${clienteNome} registrado com sucesso! Total: R$${total.toFixed(2)}`);
+  } catch (err) {
+    await client.query("ROLLBACK");
+    console.error("Erro ao registrar pedido:", (err as Error).message);
+  } finally {
+    client.release();
+  }
+}
+
+export async function listarPedidosDB() {
+  // lista pedidos (usa data_pedido, que é o nome da sua coluna)
+  try {
+    const res = await pool.query(`
+      SELECT p.id, p.total, p.status, to_char(p.data_pedido, 'YYYY-MM-DD HH24:MI:SS') AS data_pedido, c.nome as cliente
+      FROM pedidos p
+      JOIN clientes c ON c.id = p.cliente_id
+      ORDER BY p.id
+    `);
+    if (res.rowCount === 0) {
+      console.log("Nenhum pedido registrado.");
+      return;
+    }
+    console.log("=== Pedidos ===");
+    for (const row of res.rows) {
+      // buscar itens
+      const itens = await pool.query(`
+        SELECT pi.quantidade, pi.preco_unitario, pr.nome
+        FROM pedido_itens pi
+        JOIN produtos pr ON pr.id = pi.produto_id
+        WHERE pi.pedido_id = $1
+      `, [row.id]);
+      const produtosFormatados = itens.rows.map((it:any) => `${it.nome} (x${it.quantidade})`).join(", ");
+      console.log(`${row.id}: ${row.cliente} | ${produtosFormatados} | R$${Number(row.total).toFixed(2)} | ${row.status} | ${row.data_pedido}`);
+    }
+  } catch (err:any) {
+    console.error("Erro ao listar pedidos:", err.message || err);
+  }
+}
+
+/* CONFIRMAR / PAGAMENTO */
+export async function confirmarPedidoFluxoDB(pedidoId: number) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    // checar pedido
+    const pedidoRes = await client.query(`SELECT id, total, status FROM pedidos WHERE id = $1`, [pedidoId]);
+    if (pedidoRes.rowCount === 0) {
+      console.log("Pedido não encontrado.");
+      await client.query("ROLLBACK");
+      return;
+    }
+    const pedido = pedidoRes.rows[0];
+    if (pedido.status === "pago") {
+      console.log("Pedido já foi pago anteriormente.");
+      await client.query("ROLLBACK");
+      return;
+    }
+
+    // perguntar forma de pagamento
+    let metodo = await perguntar("Forma de pagamento (debito/credito/pix): ");
+    metodo = metodo.toLowerCase().trim();
+    if (!["debito", "credito", "pix"].includes(metodo)) {
+      console.log("Forma de pagamento inválida. Use 'debito', 'credito' ou 'pix'. Operação cancelada.");
+      await client.query("ROLLBACK");
+      return;
+    }
+
+    // gravar pagamento
+    await client.query(
+      `INSERT INTO pagamentos (pedido_id, metodo, valor) VALUES ($1, $2, $3)`,
+      [pedidoId, metodo, pedido.total]
+    );
+
+    // atualizar status do pedido
+    await client.query(`UPDATE pedidos SET status = 'pago' WHERE id = $1`, [pedidoId]);
+
+    await client.query("COMMIT");
+
+    // gerar recibo no terminal (busca cliente e itens)
+    const pedidoFull = await pool.query(`
+      SELECT p.id, p.total, p.data_pedido, c.nome as cliente
+      FROM pedidos p JOIN clientes c ON c.id = p.cliente_id WHERE p.id = $1
+    `, [pedidoId]);
+    const clienteNome = pedidoFull.rows[0].cliente;
+    const itensRes = await pool.query(`
+      SELECT pr.nome, pi.quantidade, pi.preco_unitario
+      FROM pedido_itens pi JOIN produtos pr ON pr.id = pi.produto_id
+      WHERE pi.pedido_id = $1
+    `, [pedidoId]);
+
+    console.log("\n===== RECIBO =====");
+    console.log(`Pedido: ${pedidoId}`);
+    console.log(`Cliente: ${clienteNome}`);
+    console.log(`Produtos: ${itensRes.rows.map((r:any)=>`${r.nome} (x${r.quantidade})`).join(", ")}`);
+    console.log(`Valor: R$${Number(pedido.total).toFixed(2)}`);
+    console.log(`Pagamento: ${metodo.toUpperCase()}`);
+    console.log(`Data: ${new Date().toISOString()}`);
+    console.log("Pagamento recebido. Obrigado!");
+    console.log("==================\n");
+
+    console.log("Pedido confirmado, pago e gravado no histórico de pagamentos.");
+  } catch (err) {
+    await client.query("ROLLBACK");
+    console.error("Erro ao confirmar pagamento:", (err as Error).message);
+  } finally {
+    client.release();
+  }
+}
+
+/* RELATÓRIOS (EXEMPLOS SIMPLES) */
+export async function relatorioVendasDiario(dataISO: string) {
+  // dataISO: '2025-11-09' por exemplo
+  const inicio = `${dataISO}T00:00:00Z`;
+  const fim = `${dataISO}T23:59:59Z`;
+  const res = await pool.query(`
+    SELECT p.id, p.metodo, p.valor, p.criado_em, c.nome as cliente
+    FROM pagamentos p
+    JOIN pedidos ped ON ped.id = p.pedido_id
+    JOIN clientes c ON c.id = ped.cliente_id
+    WHERE p.criado_em BETWEEN $1 AND $2
+    ORDER BY p.criado_em
+  `, [inicio, fim]);
+  return res.rows; // você pode imprimir ou retornar ao usuário
+}
+
+export async function relatorioVendasMensal(anoMes: string) {
+  // anoMes: '2025-11' -> filtra por começo e fim do mês
+  const res = await pool.query(`
+    SELECT p.id, p.metodo, p.valor, p.criado_em, c.nome as cliente
+    FROM pagamentos p
+    JOIN pedidos ped ON ped.id = p.pedido_id
+    JOIN clientes c ON c.id = ped.cliente_id
+    WHERE to_char(p.criado_em, 'YYYY-MM') = $1
+    ORDER BY p.criado_em
+  `, [anoMes]);
+  return res.rows;
+}
+
+/* MAIN (menu semelhante ao seu, chamando as novas funções) */
 async function main() {
   let opcao = "";
-
   do {
-    console.log("\n=== SISTEMA DE PIZZARIA ===");
+    console.log("\n=== SISTEMA DE PIZZARIA (DB) ===");
     console.log("1 - Cadastrar Cliente");
     console.log("2 - Listar Clientes");
     console.log("3 - Cadastrar Produto");
@@ -394,8 +255,8 @@ async function main() {
     console.log("5 - Registrar Pedido");
     console.log("6 - Listar Pedidos");
     console.log("7 - Confirmar / Pagar Pedido (gera recibo)");
-    console.log("8 - Editar Cliente");
-    console.log("9 - Excluir Cliente");
+    console.log("8 - Relatório de Vendas Diário");
+    console.log("9 - Relatório de Vendas Mensal");
     console.log("0 - Sair");
 
     opcao = await perguntar("Escolha uma opção: ");
@@ -405,101 +266,75 @@ async function main() {
         const nome = await perguntar("Nome do cliente: ");
         const telefone = await perguntar("Telefone: ");
         const email = await perguntar("Email: ");
-        cadastrarCliente(nome, telefone, email);
+        await cadastrarClienteDB(nome, telefone, email);
         break;
       }
-
       case "2":
-        listarClientes();
+        await listarClientesDB();
         break;
-
       case "3": {
         const nomeProduto = await perguntar("Nome do produto: ");
         const categoria = await perguntar("Categoria (pizza/bebida/sobremesa): ");
         const precoStr = await perguntar("Preço: R$");
-        const preco = parseFloat(precoStr);
+        // aceita vírgula ou ponto
+        const preco = Number(precoStr.replace(",", "."));
         if (isNaN(preco)) {
           console.log("Preço inválido. Operação cancelada.");
         } else {
-          cadastrarProduto(nomeProduto, categoria, preco);
+          await cadastrarProdutoDB(nomeProduto, categoria, preco);
         }
         break;
       }
-
       case "4":
-        listarProdutos();
+        await listarProdutosDB();
         break;
-
       case "5": {
-        listarClientes();
+        await listarClientesDB();
         const idClienteStr = await perguntar("ID do cliente: ");
         const idCliente = parseInt(idClienteStr);
-        if (isNaN(idCliente)) {
-          console.log("ID de cliente inválido.");
-          break;
-        }
-        listarProdutos();
+        if (isNaN(idCliente)) { console.log("ID de cliente inválido."); break; }
+        await listarProdutosDB();
         const idsStr = await perguntar("IDs dos produtos (separados por vírgula): ");
         const idsProdutos = idsStr.split(",").map(id => parseInt(id.trim())).filter(n => !isNaN(n));
-        if (idsProdutos.length === 0) {
-          console.log("Nenhum produto válido informado.");
-          break;
-        }
-        registrarPedido(idCliente, idsProdutos);
+        if (idsProdutos.length === 0) { console.log("Nenhum produto válido informado."); break; }
+        await registrarPedidoDB(idCliente, idsProdutos);
         break;
       }
-
       case "6":
-        listarPedidos();
+        await listarPedidosDB();
         break;
-
       case "7": {
-        listarPedidos();
+        await listarPedidosDB();
         const idPedidoStr = await perguntar("ID do pedido a confirmar: ");
         const idPedido = parseInt(idPedidoStr);
-        if (isNaN(idPedido)) {
-          console.log("ID de pedido inválido.");
-          break;
-        }
-        await confirmarPedidoFluxo(idPedido); // <--- AQUI: agora aguardamos
+        if (isNaN(idPedido)) { console.log("ID de pedido inválido."); break; }
+        await confirmarPedidoFluxoDB(idPedido);
         break;
       }
-
       case "8": {
-        listarClientes();
-        const idClienteStr = await perguntar("ID do cliente a editar: ");
-        const idCliente = parseInt(idClienteStr);
-        if (isNaN(idCliente)) {
-          console.log("ID inválido.");
-          break;
-        }
-        await editarCliente(idCliente); // <--- AQUI: aguardamos a função async
+        const dataISO = await perguntar("Data (YYYY-MM-DD): ");
+        const rows = await relatorioVendasDiario(dataISO);
+        console.log("=== Vendas do dia ===");
+        console.table(rows);
         break;
       }
-
       case "9": {
-        listarClientes();
-        const idClienteStr = await perguntar("ID do cliente a excluir: ");
-        const idCliente = parseInt(idClienteStr);
-        if (isNaN(idCliente)) {
-          console.log("ID inválido.");
-          break;
-        }
-        await excluirCliente(idCliente); // <--- AQUI: aguardamos a função async
+        const anoMes = await perguntar("Ano-mês (YYYY-MM): ");
+        const rows = await relatorioVendasMensal(anoMes);
+        console.log("=== Vendas do mês ===");
+        console.table(rows);
         break;
       }
-
       case "0":
         console.log("Saindo do sistema...");
         break;
-
       default:
         console.log("Opção inválida!");
     }
   } while (opcao !== "0");
+
+  // quando sair, fecha o pool para encerrar o processo
+  await pool.end();
 }
 
-// ===============================
-// Chama o Main
-// ===============================
-main();
+main().catch(err => { console.error(err); pool.end(); });

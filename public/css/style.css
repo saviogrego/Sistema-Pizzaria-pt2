@@ -1,0 +1,88 @@
+:root{
+  --bg: #f7f7f9;
+  --card: #ffffff;
+  --accent: #0d9488;
+  --muted: #6b7280;
+  --shadow: 0 6px 18px rgba(0,0,0,0.06);
+  font-family: Inter, system-ui, Arial, sans-serif;
+}
+
+body{
+  margin:0;
+  background:var(--bg);
+  color:#111827;
+}
+
+header{
+  background: linear-gradient(90deg,#065f46,#10b981);
+  color:white;
+  padding:24px;
+  text-align:center;
+}
+
+main.grid{
+  display:flex;
+  gap:16px;
+  padding:24px;
+  justify-content:center;
+}
+
+.card{
+  display:inline-block;
+  background:var(--card);
+  padding:20px 28px;
+  border-radius:12px;
+  box-shadow:var(--shadow);
+  text-decoration:none;
+  color: #064e3b;
+  font-weight:600;
+  min-width:200px;
+  text-align:center;
+}
+
+.container{
+  max-width:980px;
+  margin:28px auto;
+  padding:0 16px;
+}
+
+h2{ margin-bottom:12px; }
+
+.form-inline{
+  display:flex;
+  gap:8px;
+  margin-bottom:12px;
+  flex-wrap:wrap;
+}
+
+input, select, button{
+  padding:8px 10px;
+  border-radius:6px;
+  border:1px solid #e5e7eb;
+  font-size:14px;
+}
+
+button{
+  background:var(--accent);
+  color:white;
+  border:none;
+  cursor:pointer;
+}
+
+.table{
+  width:100%;
+  border-collapse:collapse;
+  background:var(--card);
+  box-shadow:var(--shadow);
+  border-radius:8px;
+  overflow:hidden;
+}
+
+.table th, .table td{
+  padding:10px 12px;
+  border-bottom:1px solid #f3f4f6;
+  text-align:left;
+}
+
+.small{ font-size:13px; color:var(--muted); }
+.actions button{ margin-right:6px; }

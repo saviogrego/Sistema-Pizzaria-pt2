@@ -1,0 +1,30 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Clientes - Pizzaria</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header><h1>Clientes</h1></header>
+  <div class="container">
+    <a href="/" class="card small">← Voltar</a>
+
+    <h2>Novo cliente</h2>
+    <div class="form-inline">
+      <input id="nome" placeholder="Nome">
+      <input id="telefone" placeholder="Telefone">
+      <input id="email" placeholder="Email">
+      <button id="btnAdd">Adicionar</button>
+    </div>
+
+    <h2>Lista de clientes</h2>
+    <table class="table" id="tableClientes">
+      <thead><tr><th>ID</th><th>Nome</th><th>Telefone</th><th>Email</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <script src="/js/app-clientes.js"></script>
+</body>
+</html>

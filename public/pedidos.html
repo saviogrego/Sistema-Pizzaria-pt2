@@ -1,0 +1,33 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Pedidos - Pizzaria</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header><h1>Pedidos</h1></header>
+  <div class="container">
+    <a href="/" class="card small">← Voltar</a>
+
+    <h2>Novo pedido</h2>
+    <div class="form-inline">
+      <select id="clienteSelect"></select>
+      <select id="produtoSelect"></select>
+      <input id="quantidade" type="number" min="1" value="1" style="width:80px;">
+      <button id="btnAddItem">Adicionar item</button>
+      <button id="btnCreate">Criar pedido</button>
+    </div>
+
+    <ul id="itensList"></ul>
+
+    <h2>Pedidos existentes</h2>
+    <table class="table" id="tablePedidos">
+      <thead><tr><th>ID</th><th>Cliente</th><th>Produtos</th><th>Total</th><th>Status</th><th>Ações</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <script src="/js/app-pedidos.js"></script>
+</body>
+</html>
